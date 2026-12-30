@@ -27,8 +27,6 @@ function getIntervalData() {
       drugInput: getValue("drug"),
       demandsInput: getValue("demands"),
       deliveredInput: getValue("delivered"),
-      date: getValue("date"),
-      time: getValue("time"),
       drug: calculateExpression(getValue("drug")),
       demands: calculateExpression(getValue("demands")),
       delivered: calculateExpression(getValue("delivered"))
@@ -81,7 +79,7 @@ function updateCalculator() {
 
   const basalSegments = getBasalData();
   let totalBasal = 0;
-  let hasBasal = false;
+  let hasIncompleteBasal = false;
 
   document.querySelectorAll(".basal-segment").forEach((segment, index) => {
     const data = basalSegments[index];
@@ -94,11 +92,12 @@ function updateCalculator() {
 
     if (data.dose !== null) {
       totalBasal += data.dose;
-      hasBasal = true;
+    } else if (data.rateInput.trim() !== "" || data.hoursInput.trim() !== "") {
+      hasIncompleteBasal = true;
     }
   });
 
-  const basalDose = hasBasal ? totalBasal : null;
+  const basalDose = hasIncompleteBasal ? null : totalBasal;
   document.getElementById("basalDose").textContent = formatNumber(basalDose);
   document.getElementById("totalDose").textContent = formatNumber(totalDose);
 
@@ -128,14 +127,6 @@ function updateCalculator() {
 
 let nextIntervalId = 1;
 
-function getLocalDateInputValue() {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
 function addInterval() {
   const id = nextIntervalId++;
   const number = document.querySelectorAll("#intervalHeaders th.interval-header").length + 1;
@@ -155,8 +146,6 @@ function addInterval() {
     ["drug", "text", "e.g. 8"],
     ["demands", "text", "e.g. 6"],
     ["delivered", "text", "e.g. 4"],
-    ["date", "date", ""],
-    ["time", "text", "HH:MM"]
   ];
 
   fields.forEach(([field, type, placeholder]) => {
@@ -167,7 +156,6 @@ function addInterval() {
     input.type = type;
     input.dataset.intervalId = id;
     input.dataset.field = field;
-    if (field === "date") input.value = getLocalDateInputValue();
 
     if (placeholder) {
       input.placeholder = placeholder;
@@ -271,7 +259,14 @@ function buildCopyText() {
       : null;
 
   const basalSegments = getBasalData();
-  const totalBasal = sumEnteredValues(basalSegments.map((item) => item.dose));
+  const hasIncompleteBasal = basalSegments.some(
+    (item) =>
+      (item.rateInput.trim() !== "" || item.hoursInput.trim() !== "") &&
+      item.dose === null
+  );
+  const totalBasal = hasIncompleteBasal
+    ? null
+    : basalSegments.reduce((sum, item) => sum + (item.dose ?? 0), 0);
 
   const bolusDose =
     totalDose !== null && totalBasal !== null
@@ -307,31 +302,6 @@ document.getElementById("intervalTable").addEventListener("input", updateCalcula
 
 
 
-document.getElementById("intervalTable").addEventListener("input", (event) => {
-  const input = event.target;
-  if (input.dataset.field !== "time") return;
-
-  const digits = input.value.replace(/\D/g, "").slice(0, 4);
-
-  input.value = digits.length > 2
-    ? `${digits.slice(0, 2)}:${digits.slice(2)}`
-    : digits;
-
-  input.setCustomValidity("");
-  input.classList.remove("invalid-time");
-});
-
-document.getElementById("intervalTable").addEventListener("focusout", (event) => {
-  const input = event.target;
-  if (input.dataset.field !== "time" || !input.value) return;
-
-  const valid = /^([01]\d|2[0-3]):[0-5]\d$/.test(input.value);
-
-  if (!valid) {
-    alert("Please enter a valid 24-hour time (00:00–23:59).");
-    input.value = "";
-  }
-});
 
 document.getElementById("clearButton").addEventListener("click", () => {
   document.querySelectorAll("#intervalHeaders th.interval-header").forEach((header) => {
