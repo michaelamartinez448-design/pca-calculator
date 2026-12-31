@@ -97,7 +97,7 @@ function updateCalculator() {
     }
   });
 
-  const basalDose = hasIncompleteBasal ? null : totalBasal;
+  const basalDose = totalDose === null || hasIncompleteBasal ? null : totalBasal;
   document.getElementById("basalDose").textContent = formatNumber(basalDose);
   document.getElementById("totalDose").textContent = formatNumber(totalDose);
 
@@ -264,7 +264,7 @@ function buildCopyText() {
       (item.rateInput.trim() !== "" || item.hoursInput.trim() !== "") &&
       item.dose === null
   );
-  const totalBasal = hasIncompleteBasal
+  const totalBasal = totalDose === null || hasIncompleteBasal
     ? null
     : basalSegments.reduce((sum, item) => sum + (item.dose ?? 0), 0);
 
